@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Pencil,
   Star,
   UserRound,
   X,
@@ -165,15 +166,22 @@ function TelegramLogin({ pending, onStarted, onReset, forListing = false }: {
   );
 }
 
-function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
+function phoneDigits(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 11 && /^[78]/.test(digits) ? digits.slice(1) : digits.slice(-10);
+}
+
+function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
   user: SessionUser | null;
   onCreated: (listing: Listing) => void;
   onNeedAuth: () => void;
   onClose: () => void;
+  initial?: Listing | null;
 }) {
+  const editing = Boolean(initial);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(initial ? String(initial.price) : "");
   const priceValue = Number(price) || 0;
   const fee = priceValue >= 1000 ? listingFee(priceValue) : 0;
 
@@ -184,13 +192,13 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
     setError("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch("/api/listings", {
-        method: "POST",
+      const response = await fetch(editing ? `/api/listings?id=${encodeURIComponent(initial!.id)}` : "/api/listings", {
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(form)),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Не удалось опубликовать");
+      if (!response.ok) throw new Error(data.error || (editing ? "Не удалось сохранить изменения" : "Не удалось опубликовать"));
       onCreated(data.listing);
       onClose();
     } catch (submitError) {
@@ -202,52 +210,54 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
 
   return (
     <form onSubmit={submit}>
-      <div className="modal-kicker">Новое объявление</div>
-      <h2>Продайте красивый номер</h2>
-      <p className="modal-lead">Заполнение занимает меньше минуты.</p>
+      <div className="modal-kicker">{editing ? "Редактирование" : "Новое объявление"}</div>
+      <h2>{editing ? "Изменить объявление" : "Продайте красивый номер"}</h2>
+      <p className="modal-lead">{editing ? "Поменяйте нужные поля и сохраните." : "Заполнение занимает меньше минуты."}</p>
       <div className="form-grid">
         <label className="field-group field-wide">
           <span>Номер</span>
           <div className="phone-input">
             <b>+7</b>
-            <input name="phone" inputMode="numeric" maxLength={10} required placeholder="777 123 45 67" />
+            <input name="phone" inputMode="numeric" maxLength={10} required placeholder="777 123 45 67" defaultValue={initial ? phoneDigits(initial.phone) : undefined} />
           </div>
         </label>
         <label className="field-group">
           <span>Оператор</span>
-          <select name="operator" defaultValue="Beeline">
+          <select name="operator" defaultValue={initial?.operator ?? "Beeline"}>
             {operators.map((operator) => <option key={operator}>{operator}</option>)}
           </select>
         </label>
         <label className="field-group">
           <span>Категория</span>
-          <select name="category" defaultValue="Красивые">
+          <select name="category" defaultValue={initial?.category ?? "Красивые"}>
             {categories.slice(1).map((category) => <option key={category}>{category}</option>)}
           </select>
         </label>
         <label className="field-group field-wide">
           <span>Короткое описание</span>
-          <input name="title" maxLength={80} required placeholder="Например: легко запоминается" />
+          <input name="title" maxLength={80} required placeholder="Например: легко запоминается" defaultValue={initial?.title} />
         </label>
         <label className="field-group field-wide">
           <span>Цена, ₸</span>
           <input name="price" type="number" min={1000} step={1000} inputMode="numeric" required placeholder="150 000" value={price} onChange={(event) => setPrice(event.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
-      <div className="fee-box">
-        <span>Размещение — 1% от цены номера</span>
-        <b>{fee ? formatPrice(fee) : "—"}</b>
-      </div>
+      {!editing && (
+        <div className="fee-box">
+          <span>Размещение — 1% от цены номера</span>
+          <b>{fee ? formatPrice(fee) : "—"}</b>
+        </div>
+      )}
       {user && <div className="signed-in-as"><BadgeCheck size={18} /> Публикуете как {user.firstName}</div>}
       {error && <div className="form-error">{error}</div>}
       <button className="primary-button full" type="submit" disabled={loading || !user}>
-        {loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
+        {editing ? (loading ? "Сохраняем…" : "Сохранить изменения") : loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
       </button>
     </form>
   );
 }
 
-function MyListings({ onDeleted }: { onDeleted: (id: string) => void }) {
+function MyListings({ onDeleted, onEdit }: { onDeleted: (id: string) => void; onEdit: (listing: Listing) => void }) {
   const [items, setItems] = useState<Listing[] | null>(null);
   const [error, setError] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -299,9 +309,14 @@ function MyListings({ onDeleted }: { onDeleted: (id: string) => void }) {
               </button>
             </div>
           ) : (
-            <button type="button" className="my-listing-delete" onClick={() => setConfirmId(item.id)} aria-label={`Удалить ${item.phone}`}>
-              <Trash2 size={17} />
-            </button>
+            <div className="my-listing-actions">
+              <button type="button" className="my-listing-edit" onClick={() => onEdit(item)} aria-label={`Изменить ${item.phone}`}>
+                <Pencil size={17} />
+              </button>
+              <button type="button" className="my-listing-delete" onClick={() => setConfirmId(item.id)} aria-label={`Удалить ${item.phone}`}>
+                <Trash2 size={17} />
+              </button>
+            </div>
           )}
         </div>
       ))}
@@ -319,10 +334,11 @@ export function Marketplace() {
   const [sort, setSort] = useState("popular");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [modal, setModal] = useState<"auth" | "submit" | "profile" | "filters" | "vip" | null>(null);
+  const [modal, setModal] = useState<"auth" | "submit" | "edit" | "profile" | "filters" | "vip" | null>(null);
   const [toast, setToast] = useState("");
   const [returnToSubmit, setReturnToSubmit] = useState(false);
   const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
+  const [editListing, setEditListing] = useState<Listing | null>(null);
 
   const loadListings = useCallback(async () => {
     try {
@@ -554,7 +570,8 @@ export function Marketplace() {
 
       {modal === "auth" && <Modal onClose={() => { setModal(null); setReturnToSubmit(false); }}><TelegramLogin forListing={pendingLogin?.forListing ?? returnToSubmit} pending={pendingLogin?.url ? pendingLogin : null} onStarted={startPendingLogin} onReset={resetPendingLogin} /></Modal>}
       {modal === "submit" && <Modal onClose={() => setModal(null)} className="submit-modal"><SubmitListing user={user} onNeedAuth={needAuth} onClose={() => setModal(null)} onCreated={(listing) => { setListings((items) => [listing, ...items]); setToast("Объявление опубликовано"); }} /></Modal>}
-      {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><MyListings onDeleted={(id) => { setListings((items) => items.filter((item) => item.id !== id)); setToast("Объявление удалено"); }} /><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
+      {modal === "edit" && editListing && <Modal onClose={() => { setModal("profile"); setEditListing(null); }} className="submit-modal"><SubmitListing user={user} initial={editListing} onNeedAuth={needAuth} onClose={() => { setModal("profile"); setEditListing(null); }} onCreated={(listing) => { setListings((items) => items.map((item) => item.id === listing.id ? { ...item, ...listing } : item)); setToast("Изменения сохранены"); }} /></Modal>}
+      {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><MyListings onEdit={(listing) => { setEditListing(listing); setModal("edit"); }} onDeleted={(id) => { setListings((items) => items.filter((item) => item.id !== id)); setToast("Объявление удалено"); }} /><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
       {modal === "vip" && <Modal onClose={() => setModal(null)}>
         <div className="modal-kicker">VIP-доступ</div>
         <h2>VIP-канал</h2>

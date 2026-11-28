@@ -226,3 +226,4 @@ a.telegram-login-button { text-decoration: none; }
 .my-listing-delete.confirm { color: white; background: #d33a64; }
 .my-listing-cancel { color: #5f4c9d; background: #f1edff; }
 .my-listing-delete:disabled, .my-listing-cancel:disabled { opacity: .5; }
+.my-listing-edit { border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer; display: flex; align-items: center; color: #5f4c9d; background: #f1edff; }

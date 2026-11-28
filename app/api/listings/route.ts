@@ -106,3 +106,46 @@ export async function DELETE(request: Request) {
   if (!data?.length) return NextResponse.json({ error: "Объявление не найдено" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
+
+export async function PATCH(request: Request) {
+  const cookieStore = await cookies();
+  const user = readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
+  if (!user) return NextResponse.json({ error: "Сначала войдите через Telegram" }, { status: 401 });
+  if (!hasSupabaseConfig()) return NextResponse.json({ error: "База данных ещё не подключена" }, { status: 503 });
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Не указано объявление" }, { status: 400 });
+
+  const body = (await request.json()) as Record<string, unknown>;
+  const digits = String(body.phone ?? "").replace(/\D/g, "");
+  const operator = String(body.operator ?? "") as Operator;
+  const price = Number(body.price);
+  const title = String(body.title ?? "").trim().slice(0, 80);
+  const category = String(body.category ?? "Обычные");
+  if (digits.length !== 10 || !operators.includes(operator) || !Number.isFinite(price) || price < 1000 || title.length < 2) {
+    return NextResponse.json({ error: "Проверьте номер, цену и описание" }, { status: 400 });
+  }
+
+  const formattedPhone = `+7 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 8)} ${digits.slice(8)}`;
+  const { data, error } = await supabaseAdmin()
+    .from("listings")
+    .update({
+      phone: formattedPhone,
+      operator,
+      price: Math.round(price),
+      title,
+      category,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("owner_telegram_id", user.telegramId)
+    .select("id,phone,title,operator,price,category,promoted,created_at")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Listing update failed", error);
+    const duplicate = error.code === "23505";
+    return NextResponse.json({ error: duplicate ? "Такой номер уже выставлен" : "Не удалось сохранить изменения" }, { status: duplicate ? 409 : 500 });
+  }
+  if (!data) return NextResponse.json({ error: "Объявление не найдено" }, { status: 404 });
+  return NextResponse.json({ listing: { ...data, source: "user" } });
+}
