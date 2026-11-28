@@ -184,10 +184,16 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
   const priceValue = Number(price) || 0;
   const fee = priceValue >= 1000 ? listingFee(priceValue) : 0;
+  // Raising the price in edit mode costs the difference in the 1% placement fee.
+  const extraFee = editing && initial && priceValue > initial.price ? listingFee(priceValue) - listingFee(initial.price) : 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return onNeedAuth();
+    if (priceValue < 1000) {
+      setError("Минимальная цена — 1 000 ₸");
+      return;
+    }
     setLoading(true);
     setError("");
     const form = new FormData(event.currentTarget);
@@ -195,7 +201,7 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
       const response = await fetch(editing ? `/api/listings?id=${encodeURIComponent(initial!.id)}` : "/api/listings", {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(form)),
+        body: JSON.stringify({ ...Object.fromEntries(form), price: priceValue }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || (editing ? "Не удалось сохранить изменения" : "Не удалось опубликовать"));
@@ -239,9 +245,15 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
         </label>
         <label className="field-group field-wide">
           <span>Цена, ₸</span>
-          <input name="price" type="number" min={1000} step={1000} inputMode="numeric" required placeholder="150 000" value={price} onChange={(event) => setPrice(event.target.value.replace(/\D/g, ""))} />
+          <input name="price" type="text" inputMode="numeric" autoComplete="off" required placeholder="150 000" value={price ? new Intl.NumberFormat("ru-RU").format(Number(price)).replace(/\u00a0/g, " ") : ""} onChange={(event) => setPrice(event.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12))} />
         </label>
       </div>
+      {editing && extraFee > 0 && (
+        <div className="fee-box">
+          <span>Доплата за повышение цены — 1% от разницы</span>
+          <b>{formatPrice(extraFee)}</b>
+        </div>
+      )}
       {!editing && (
         <div className="fee-box">
           <span>Размещение — 1% от цены номера</span>
@@ -251,7 +263,7 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
       {user && <div className="signed-in-as"><BadgeCheck size={18} /> Публикуете как {user.firstName}</div>}
       {error && <div className="form-error">{error}</div>}
       <button className="primary-button full" type="submit" disabled={loading || !user}>
-        {editing ? (loading ? "Сохраняем…" : "Сохранить изменения") : loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
+        {editing ? (loading ? "Сохраняем…" : extraFee > 0 ? `Сохранить и доплатить ${formatPrice(extraFee)}` : "Сохранить изменения") : loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
       </button>
     </form>
   );
