@@ -130,7 +130,6 @@ function TelegramLogin({ pending, onStarted, onReset, forListing = false }: {
             <span>✈</span>
             Открыть Telegram
           </a>
-          <div className="inline-notice">Ждём подтверждение в Telegram…</div>
           <button className="secondary-button full" type="button" style={{ marginTop: 10 }} onClick={onReset}>Указать другой номер</button>
         </>
       ) : (
