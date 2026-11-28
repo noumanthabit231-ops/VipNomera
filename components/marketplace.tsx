@@ -31,6 +31,13 @@ const operatorClass: Record<Operator, string> = {
   Kcell: "kcell",
 };
 
+const VIP_PRICE = 5000;
+const LISTING_FEE_RATE = 0.01;
+
+function listingFee(price: number) {
+  return Math.ceil(price * LISTING_FEE_RATE);
+}
+
 function formatPrice(price: number) {
   return `${new Intl.NumberFormat("ru-RU").format(price)} ₸`;
 }
@@ -160,6 +167,9 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [price, setPrice] = useState("");
+  const priceValue = Number(price) || 0;
+  const fee = priceValue >= 1000 ? listingFee(priceValue) : 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -215,13 +225,17 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
         </label>
         <label className="field-group field-wide">
           <span>Цена, ₸</span>
-          <input name="price" type="number" min={1000} step={1000} inputMode="numeric" required placeholder="150 000" />
+          <input name="price" type="number" min={1000} step={1000} inputMode="numeric" required placeholder="150 000" value={price} onChange={(event) => setPrice(event.target.value.replace(/\D/g, ""))} />
         </label>
+      </div>
+      <div className="fee-box">
+        <span>Размещение — 1% от цены номера</span>
+        <b>{fee ? formatPrice(fee) : "—"}</b>
       </div>
       {user && <div className="signed-in-as"><BadgeCheck size={18} /> Публикуете как {user.firstName}</div>}
       {error && <div className="form-error">{error}</div>}
       <button className="primary-button full" type="submit" disabled={loading || !user}>
-        {loading ? "Публикуем…" : "Опубликовать бесплатно"}
+        {loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
       </button>
     </form>
   );
@@ -236,7 +250,7 @@ export function Marketplace() {
   const [sort, setSort] = useState("popular");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [modal, setModal] = useState<"auth" | "submit" | "profile" | "filters" | null>(null);
+  const [modal, setModal] = useState<"auth" | "submit" | "profile" | "filters" | "vip" | null>(null);
   const [toast, setToast] = useState("");
   const [returnToSubmit, setReturnToSubmit] = useState(false);
 
@@ -329,7 +343,7 @@ export function Marketplace() {
             <span className="hero-icon"><Crown size={25} /></span>
             <h1>VIP-канал</h1>
             <p>Редкие номера появляются здесь раньше всех.</p>
-            <button type="button">Подробнее <span>→</span></button>
+            <button type="button" onClick={() => setModal("vip")}>Подробнее <span>→</span></button>
           </div>
           <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
           <div className="hero-number"><Sparkles size={18} /> +7 777 777 77 77</div>
@@ -340,9 +354,9 @@ export function Marketplace() {
             <span className="action-icon"><Plus size={22} /></span>
             <span><b>Подать объявление</b><small>Продать свой номер</small></span>
           </button>
-          <button className="quick-action vip" type="button" onClick={() => setToast("VIP-доступ скоро появится") }>
+          <button className="quick-action vip" type="button" onClick={() => setModal("vip")}>
             <span className="action-icon"><Crown size={21} /></span>
-            <span><b>Купить VIP</b><small>Доступ к редким номерам</small></span>
+            <span><b>Купить VIP</b><small>{formatPrice(VIP_PRICE)} · редкие номера</small></span>
           </button>
         </section>
 
@@ -394,13 +408,27 @@ export function Marketplace() {
       <nav className="bottom-nav" aria-label="Основная навигация">
         <button className="active" type="button"><Home size={22} fill="currentColor" /><span>Главная</span></button>
         <button className="publish-nav" type="button" onClick={openSubmit}><span><Plus size={28} /></span><small>Подать</small></button>
-        <button type="button" onClick={() => setToast("VIP-канал скоро появится")}><Crown size={23} /><span>VIP-канал</span></button>
+        <button type="button" onClick={() => setModal("vip")}><Crown size={23} /><span>VIP-канал</span></button>
         <button type="button" onClick={() => setModal(user ? "profile" : "auth")}><UserRound size={22} fill={user ? "currentColor" : "none"} /><span>Профиль</span></button>
       </nav>
 
       {modal === "auth" && <Modal onClose={() => { setModal(null); setReturnToSubmit(false); }}><TelegramLogin forListing={returnToSubmit} onSuccess={completeAuth} onClose={() => { if (!returnToSubmit) setModal(null); }} /></Modal>}
       {modal === "submit" && <Modal onClose={() => setModal(null)} className="submit-modal"><SubmitListing user={user} onNeedAuth={needAuth} onClose={() => setModal(null)} onCreated={(listing) => { setListings((items) => [listing, ...items]); setToast("Объявление опубликовано"); }} /></Modal>}
       {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
+      {modal === "vip" && <Modal onClose={() => setModal(null)}>
+        <div className="modal-kicker">VIP-доступ</div>
+        <h2>VIP-канал</h2>
+        <p className="modal-lead">Редкие и красивые номера попадают сюда раньше, чем в общий каталог.</p>
+        <ul className="vip-perks">
+          <li><BadgeCheck size={17} /> Ранний доступ к новым редким номерам</li>
+          <li><BadgeCheck size={17} /> Уведомления о свежих номерах в Telegram</li>
+          <li><BadgeCheck size={17} /> Значок VIP в профиле</li>
+        </ul>
+        <div className="fee-box vip"><span>Стоимость доступа</span><b>{formatPrice(VIP_PRICE)}</b></div>
+        <button className="primary-button full" type="button" onClick={() => { if (!user) { setModal("auth"); return; } setToast("Оплата скоро будет доступна"); }}>
+          Купить VIP за {formatPrice(VIP_PRICE)}
+        </button>
+      </Modal>}
       {modal === "filters" && <Modal onClose={() => setModal(null)}><div className="modal-kicker">Настройте выдачу</div><h2>Фильтры</h2><div className="filter-modal-grid"><label className="field-group"><span>Оператор</span><select value={operator} onChange={(event) => setOperator(event.target.value as "Все" | Operator)}><option>Все</option>{operators.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-group"><span>Сортировка</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="popular">Популярные</option><option value="price-asc">Сначала дешевле</option><option value="price-desc">Сначала дороже</option></select></label></div><button className="primary-button full" type="button" onClick={() => setModal(null)}>Показать {visibleListings.length} номеров</button></Modal>}
       {toast && <div className="toast"><Star size={18} fill="currentColor" /> {toast}</div>}
     </main>
