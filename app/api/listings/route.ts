@@ -7,7 +7,8 @@ import type { Operator } from "@/lib/types";
 
 const operators: Operator[] = ["Beeline", "Tele2", "ALTEL", "activ", "Kcell"];
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get("mine")) return getMine();
   if (!hasSupabaseConfig()) return NextResponse.json({ listings: demoListings, demo: true });
   const { data, error } = await supabaseAdmin()
     .from("listings")
@@ -65,4 +66,43 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Не удалось сохранить объявление" }, { status: 500 });
   }
   return NextResponse.json({ listing: { ...data, source: "user" } }, { status: 201 });
+}
+
+async function getMine() {
+  const cookieStore = await cookies();
+  const user = readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
+  if (!user) return NextResponse.json({ error: "Сначала войдите через Telegram" }, { status: 401 });
+  if (!hasSupabaseConfig()) return NextResponse.json({ listings: [] });
+  const { data, error } = await supabaseAdmin()
+    .from("listings")
+    .select("id,phone,title,operator,price,category,promoted,status,created_at")
+    .eq("owner_telegram_id", user.telegramId)
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("My listings load failed", error);
+    return NextResponse.json({ error: "Не удалось загрузить объявления" }, { status: 500 });
+  }
+  return NextResponse.json({ listings: data.map((listing) => ({ ...listing, source: "user" })) });
+}
+
+export async function DELETE(request: Request) {
+  const cookieStore = await cookies();
+  const user = readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
+  if (!user) return NextResponse.json({ error: "Сначала войдите через Telegram" }, { status: 401 });
+  if (!hasSupabaseConfig()) return NextResponse.json({ error: "База данных ещё не подключена" }, { status: 503 });
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Не указано объявление" }, { status: 400 });
+
+  const { data, error } = await supabaseAdmin()
+    .from("listings")
+    .delete()
+    .eq("id", id)
+    .eq("owner_telegram_id", user.telegramId)
+    .select("id");
+  if (error) {
+    console.error("Listing delete failed", error);
+    return NextResponse.json({ error: "Не удалось удалить объявление" }, { status: 500 });
+  }
+  if (!data?.length) return NextResponse.json({ error: "Объявление не найдено" }, { status: 404 });
+  return NextResponse.json({ ok: true });
 }

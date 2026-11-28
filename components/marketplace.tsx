@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Star,
   UserRound,
   X,
@@ -244,6 +245,69 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose }: {
         {loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
       </button>
     </form>
+  );
+}
+
+function MyListings({ onDeleted }: { onDeleted: (id: string) => void }) {
+  const [items, setItems] = useState<Listing[] | null>(null);
+  const [error, setError] = useState("");
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/listings?mine=1", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.error) setError(data.error);
+        setItems(data.listings || []);
+      })
+      .catch(() => { setError("Не удалось загрузить объявления"); setItems([]); });
+  }, []);
+
+  async function remove(id: string) {
+    setBusyId(id);
+    setError("");
+    try {
+      const response = await fetch(`/api/listings?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось удалить объявление");
+      setItems((current) => (current || []).filter((item) => item.id !== id));
+      onDeleted(id);
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Не удалось удалить объявление");
+    } finally {
+      setBusyId(null);
+      setConfirmId(null);
+    }
+  }
+
+  return (
+    <div className="my-listings">
+      <div className="my-listings-head">Мои объявления{items ? ` · ${items.length}` : ""}</div>
+      {items === null && <div className="my-listings-empty">Загружаем…</div>}
+      {items?.length === 0 && !error && <div className="my-listings-empty">Вы ещё ничего не подавали.</div>}
+      {items?.map((item) => (
+        <div className="my-listing" key={item.id}>
+          <div className="my-listing-info">
+            <b>{item.phone}</b>
+            <small>{item.operator} · {formatPrice(item.price)}</small>
+          </div>
+          {confirmId === item.id ? (
+            <div className="my-listing-actions">
+              <button type="button" className="my-listing-cancel" onClick={() => setConfirmId(null)} disabled={busyId === item.id}>Отмена</button>
+              <button type="button" className="my-listing-delete confirm" onClick={() => remove(item.id)} disabled={busyId === item.id}>
+                {busyId === item.id ? "Удаляем…" : "Удалить"}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="my-listing-delete" onClick={() => setConfirmId(item.id)} aria-label={`Удалить ${item.phone}`}>
+              <Trash2 size={17} />
+            </button>
+          )}
+        </div>
+      ))}
+      {error && <div className="form-error">{error}</div>}
+    </div>
   );
 }
 
@@ -491,7 +555,7 @@ export function Marketplace() {
 
       {modal === "auth" && <Modal onClose={() => { setModal(null); setReturnToSubmit(false); }}><TelegramLogin forListing={pendingLogin?.forListing ?? returnToSubmit} pending={pendingLogin?.url ? pendingLogin : null} onStarted={startPendingLogin} onReset={resetPendingLogin} /></Modal>}
       {modal === "submit" && <Modal onClose={() => setModal(null)} className="submit-modal"><SubmitListing user={user} onNeedAuth={needAuth} onClose={() => setModal(null)} onCreated={(listing) => { setListings((items) => [listing, ...items]); setToast("Объявление опубликовано"); }} /></Modal>}
-      {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
+      {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><MyListings onDeleted={(id) => { setListings((items) => items.filter((item) => item.id !== id)); setToast("Объявление удалено"); }} /><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
       {modal === "vip" && <Modal onClose={() => setModal(null)}>
         <div className="modal-kicker">VIP-доступ</div>
         <h2>VIP-канал</h2>

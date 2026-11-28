@@ -212,3 +212,17 @@ button, select { cursor: pointer; }
 .vip-perks li { display: flex; align-items: center; gap: 8px; }
 .vip-perks svg { color: #2dab79; flex: none; }
 a.telegram-login-button { text-decoration: none; }
+
+.my-listings { margin: 0 0 16px; }
+.my-listings-head { font-size: 12px; font-weight: 800; margin: 0 0 8px; }
+.my-listings-empty { font-size: 12px; color: var(--muted); padding: 10px 0; }
+.my-listing { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #ece9f5; border-radius: 12px; margin-bottom: 8px; }
+.my-listing-info { display: grid; gap: 2px; min-width: 0; }
+.my-listing-info b { font-size: 14px; }
+.my-listing-info small { font-size: 11px; color: var(--muted); }
+.my-listing-actions { display: flex; gap: 6px; }
+.my-listing-delete, .my-listing-cancel { border: 0; border-radius: 10px; padding: 8px 10px; font-size: 11px; font-weight: 800; cursor: pointer; display: flex; align-items: center; }
+.my-listing-delete { color: #a92b51; background: #fff0f4; }
+.my-listing-delete.confirm { color: white; background: #d33a64; }
+.my-listing-cancel { color: #5f4c9d; background: #f1edff; }
+.my-listing-delete:disabled, .my-listing-cancel:disabled { opacity: .5; }
