@@ -34,7 +34,9 @@ export async function GET(request: Request) {
   );
   if (profileError) return NextResponse.json({ error: "Не удалось сохранить профиль" }, { status: 500 });
 
-  await db.from("telegram_login_requests").delete().eq("nonce", nonce);
+  // Keep the confirmed request until it expires so both the original tab and the bot's
+  // "return to site" link can finish the login; clean up stale requests instead.
+  await db.from("telegram_login_requests").delete().lt("expires_at", new Date().toISOString());
   const response = NextResponse.json({ status: "confirmed", user });
   response.cookies.set(SESSION_COOKIE, createSessionToken(user), sessionCookieOptions);
   return response;

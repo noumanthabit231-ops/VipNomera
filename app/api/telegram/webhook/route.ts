@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   await sendTelegram(
     message.chat.id,
     "Готово! Номер подтверждён. Нажмите кнопку ниже — вход на сайте завершится автоматически.",
-    returnKeyboard(siteUrl),
+    returnKeyboard(`${siteUrl}/?login=${data.nonce}`),
   );
   return NextResponse.json({ ok: true });
 }

@@ -211,3 +211,4 @@ button, select { cursor: pointer; }
 .vip-perks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 9px; font-size: 13px; }
 .vip-perks li { display: flex; align-items: center; gap: 8px; }
 .vip-perks svg { color: #2dab79; flex: none; }
+a.telegram-login-button { text-decoration: none; }

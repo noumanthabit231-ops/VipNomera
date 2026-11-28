@@ -65,39 +65,35 @@ function Modal({ children, onClose, className = "" }: { children: React.ReactNod
   );
 }
 
-function TelegramLogin({ onSuccess, onClose, forListing = false }: { onSuccess: (user: SessionUser) => void; onClose: () => void; forListing?: boolean }) {
+const PENDING_LOGIN_KEY = "nomeraplus_pending_login";
+type PendingLogin = { nonce: string; url: string; forListing: boolean; createdAt: number };
+
+function readPendingLogin(): PendingLogin | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_LOGIN_KEY) || "null") as PendingLogin | null;
+    if (!value?.nonce || Date.now() - value.createdAt > 10 * 60 * 1000) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingLogin(value: PendingLogin | null) {
+  try {
+    if (value) localStorage.setItem(PENDING_LOGIN_KEY, JSON.stringify(value));
+    else localStorage.removeItem(PENDING_LOGIN_KEY);
+  } catch {}
+}
+
+function TelegramLogin({ pending, onStarted, onReset, forListing = false }: {
+  pending: PendingLogin | null;
+  onStarted: (login: PendingLogin) => void;
+  onReset: () => void;
+  forListing?: boolean;
+}) {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [nonce, setNonce] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!nonce) return;
-    let active = true;
-    const poll = async () => {
-      try {
-        const response = await fetch(`/api/auth/status?nonce=${encodeURIComponent(nonce)}`, { cache: "no-store" });
-        const data = await response.json();
-        if (!active) return;
-        if (data.status === "confirmed") {
-          onSuccess(data.user);
-          onClose();
-        } else if (data.status === "expired") {
-          setLoading(false);
-          setNonce(null);
-          setError("Ссылка устарела. Попробуйте ещё раз.");
-        }
-      } catch {
-        // Keep polling through brief network interruptions.
-      }
-    };
-    poll();
-    const interval = window.setInterval(poll, 1600);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-  }, [nonce, onClose, onSuccess]);
 
   async function startLogin() {
     if (phone.length !== 10) {
@@ -106,7 +102,6 @@ function TelegramLogin({ onSuccess, onClose, forListing = false }: { onSuccess: 
     }
     setLoading(true);
     setError("");
-    const authWindow = window.open("", "_blank");
     try {
       const response = await fetch("/api/auth/request", {
         method: "POST",
@@ -115,13 +110,11 @@ function TelegramLogin({ onSuccess, onClose, forListing = false }: { onSuccess: 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Не удалось начать вход");
-      setNonce(data.nonce);
-      if (authWindow) authWindow.location.href = data.url;
-      else window.location.href = data.url;
+      onStarted({ nonce: data.nonce, url: data.url, forListing, createdAt: Date.now() });
     } catch (authError) {
-      authWindow?.close();
-      setLoading(false);
       setError(authError instanceof Error ? authError.message : "Не удалось начать вход");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -129,30 +122,43 @@ function TelegramLogin({ onSuccess, onClose, forListing = false }: { onSuccess: 
     <>
       <div className="modal-kicker">{forListing ? "Новое объявление · шаг 1 из 2" : "Без паролей и SMS"}</div>
       <h2>Войти через Telegram</h2>
-      <p className="modal-lead">
-        {forListing
-          ? "Сначала подтвердите аккаунт — это защищает площадку от спама. Затем сразу откроется форма объявления."
-          : "Подтвердите аккаунт один раз — вход сохранится на этом устройстве."}
-      </p>
-      <label className="field-label" htmlFor="auth-phone">Ваш номер для связи</label>
-      <div className="phone-input">
-        <span>+7</span>
-        <input
-          id="auth-phone"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          maxLength={10}
-          placeholder="777 123 45 67"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))}
-        />
-      </div>
-      <p className="field-hint">Этот номер увидит покупатель после отклика.</p>
-      <button className="telegram-login-button" type="button" onClick={startLogin} disabled={loading || phone.length !== 10}>
-        <span>✈</span>
-        {loading ? "Ждём подтверждение в Telegram…" : "Продолжить в Telegram"}
-      </button>
-      {loading && <div className="inline-notice">Нажмите «Start», затем «Подтвердить номер» в Telegram. Вход завершится только после совпадения номера.</div>}
+      {pending ? (
+        <>
+          <p className="modal-lead">Откройте бота, нажмите «Start», затем «Подтвердить номер». Потом просто вернитесь сюда — вход завершится сам.</p>
+          <a className="telegram-login-button" href={pending.url} target="_top" rel="noopener">
+            <span>✈</span>
+            Открыть Telegram
+          </a>
+          <div className="inline-notice">Ждём подтверждение в Telegram…</div>
+          <button className="secondary-button full" type="button" style={{ marginTop: 10 }} onClick={onReset}>Указать другой номер</button>
+        </>
+      ) : (
+        <>
+          <p className="modal-lead">
+            {forListing
+              ? "Сначала подтвердите аккаунт — это защищает площадку от спама. Затем сразу откроется форма объявления."
+              : "Подтвердите аккаунт один раз — вход сохранится на этом устройстве."}
+          </p>
+          <label className="field-label" htmlFor="auth-phone">Ваш номер для связи</label>
+          <div className="phone-input">
+            <span>+7</span>
+            <input
+              id="auth-phone"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              maxLength={10}
+              placeholder="777 123 45 67"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))}
+            />
+          </div>
+          <p className="field-hint">Этот номер увидит покупатель после отклика.</p>
+          <button className="telegram-login-button" type="button" onClick={startLogin} disabled={loading || phone.length !== 10}>
+            <span>✈</span>
+            {loading ? "Готовим вход…" : "Продолжить"}
+          </button>
+        </>
+      )}
       {error && <div className="form-error">{error}</div>}
       <div className="trust-row"><BadgeCheck size={17} /> Мы не публикуем ваш Telegram и не отправляем спам.</div>
     </>
@@ -253,6 +259,7 @@ export function Marketplace() {
   const [modal, setModal] = useState<"auth" | "submit" | "profile" | "filters" | "vip" | null>(null);
   const [toast, setToast] = useState("");
   const [returnToSubmit, setReturnToSubmit] = useState(false);
+  const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
 
   const loadListings = useCallback(async () => {
     try {
@@ -309,14 +316,75 @@ export function Marketplace() {
     setModal("auth");
   }
 
-  function completeAuth(nextUser: SessionUser) {
+  const completeAuth = useCallback((nextUser: SessionUser, openListing: boolean) => {
     setUser(nextUser);
+    setPendingLogin(null);
+    writePendingLogin(null);
+    setReturnToSubmit(false);
     setToast(`Добро пожаловать, ${nextUser.firstName}!`);
-    if (returnToSubmit) {
-      setReturnToSubmit(false);
-      window.setTimeout(() => setModal("submit"), 120);
-    }
+    setModal(openListing ? "submit" : null);
+  }, []);
+
+  function startPendingLogin(login: PendingLogin) {
+    setPendingLogin(login);
+    writePendingLogin(login);
   }
+
+  function resetPendingLogin() {
+    setPendingLogin(null);
+    writePendingLogin(null);
+  }
+
+  // Resume a login started earlier (this tab was reloaded) or arriving from the bot's "return" link.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromBot = params.get("login");
+    if (fromBot) {
+      params.delete("login");
+      const query = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    }
+    const saved = readPendingLogin();
+    if (fromBot) {
+      setPendingLogin({ nonce: fromBot, url: "", forListing: saved?.nonce === fromBot ? saved.forListing : false, createdAt: Date.now() });
+    } else if (saved) {
+      setPendingLogin(saved);
+    }
+  }, []);
+
+  // Poll until the bot confirms; check immediately whenever the person returns to this tab.
+  useEffect(() => {
+    if (!pendingLogin) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const response = await fetch(`/api/auth/status?nonce=${encodeURIComponent(pendingLogin.nonce)}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!active) return;
+        if (data.status === "confirmed" && data.user) {
+          completeAuth(data.user, pendingLogin.forListing);
+        } else if (data.status === "expired") {
+          setPendingLogin(null);
+          writePendingLogin(null);
+        }
+      } catch {
+        // Keep polling through brief network interruptions.
+      }
+    };
+    check();
+    const interval = window.setInterval(check, 1600);
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+    };
+  }, [pendingLogin, completeAuth]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -412,7 +480,7 @@ export function Marketplace() {
         <button type="button" onClick={() => setModal(user ? "profile" : "auth")}><UserRound size={22} fill={user ? "currentColor" : "none"} /><span>Профиль</span></button>
       </nav>
 
-      {modal === "auth" && <Modal onClose={() => { setModal(null); setReturnToSubmit(false); }}><TelegramLogin forListing={returnToSubmit} onSuccess={completeAuth} onClose={() => { if (!returnToSubmit) setModal(null); }} /></Modal>}
+      {modal === "auth" && <Modal onClose={() => { setModal(null); setReturnToSubmit(false); }}><TelegramLogin forListing={pendingLogin?.forListing ?? returnToSubmit} pending={pendingLogin?.url ? pendingLogin : null} onStarted={startPendingLogin} onReset={resetPendingLogin} /></Modal>}
       {modal === "submit" && <Modal onClose={() => setModal(null)} className="submit-modal"><SubmitListing user={user} onNeedAuth={needAuth} onClose={() => setModal(null)} onCreated={(listing) => { setListings((items) => [listing, ...items]); setToast("Объявление опубликовано"); }} /></Modal>}
       {modal === "profile" && user && <Modal onClose={() => setModal(null)}><div className="profile-card"><div className="profile-avatar">{user.photoUrl ? <img src={user.photoUrl} alt="" /> : user.firstName.slice(0, 1)}</div><div><div className="modal-kicker">Ваш профиль</div><h2>{user.firstName}</h2><p>{user.username ? `@${user.username}` : "Аккаунт Telegram подтверждён"}</p></div></div><div className="profile-status"><BadgeCheck size={20} /> Telegram подтверждён</div><button className="secondary-button full" type="button" onClick={logout}>Выйти из профиля</button></Modal>}
       {modal === "vip" && <Modal onClose={() => setModal(null)}>
