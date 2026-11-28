@@ -340,6 +340,15 @@ export function Marketplace() {
     const params = new URLSearchParams(window.location.search);
     const fromBot = params.get("login");
     if (fromBot) {
+      // Telegram on iOS opens links in its own in-app browser (no "Safari/" token in the UA).
+      // Hand the same login link over to real Safari so the session lands there.
+      const ua = navigator.userAgent;
+      const isIOS = /iPhone|iPad|iPod/.test(ua);
+      const inAppBrowser = isIOS && (!/Safari\//.test(ua) || /Telegram/i.test(ua)) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+      if (inAppBrowser && !params.has("noredirect")) {
+        window.location.href = `x-safari-https://${window.location.host}${window.location.pathname}?login=${encodeURIComponent(fromBot)}&noredirect=1`;
+      }
+      params.delete("noredirect");
       params.delete("login");
       const query = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
