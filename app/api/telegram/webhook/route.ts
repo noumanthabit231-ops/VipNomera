@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { parseChannelPost } from "@/lib/channel-post";
+
+type ChannelPost = { message_id: number; chat: { id: number; type: string; title?: string }; text?: string; caption?: string };
 
 type TelegramUpdate = {
+  channel_post?: ChannelPost;
+  edited_channel_post?: ChannelPost;
   message?: {
     text?: string;
     chat: { id: number };
@@ -16,6 +21,11 @@ export async function POST(request: Request) {
   if (!expected || actual !== expected) return NextResponse.json({ ok: false }, { status: 401 });
 
   const update = (await request.json()) as TelegramUpdate;
+  const channelPost = update.channel_post ?? update.edited_channel_post;
+  if (channelPost) {
+    await publishFromChannel(channelPost);
+    return NextResponse.json({ ok: true });
+  }
   const message = update.message;
   if (!message || !message.from) return NextResponse.json({ ok: true });
 
@@ -117,4 +127,38 @@ async function sendTelegram(chatId: number, text: string, replyMarkup?: Record<s
       ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     }),
   });
+}
+
+const ADMIN_OWNER_ID = "admin";
+
+// Posts in a channel where the bot is an admin are published on the site on behalf of the administrator.
+// Re-posting or editing a post with the same number updates that listing (phone is unique).
+async function publishFromChannel(post: ChannelPost) {
+  const allowedChannel = process.env.TELEGRAM_CHANNEL_ID;
+  if (allowedChannel && String(post.chat.id) !== allowedChannel) return;
+  const parsed = parseChannelPost(post.text ?? post.caption ?? "");
+  if (!parsed) return;
+
+  const db = supabaseAdmin();
+  const { data: existing } = await db.from("listings").select("owner_telegram_id").eq("phone", parsed.phone).maybeSingle();
+  if (existing && existing.owner_telegram_id !== ADMIN_OWNER_ID) return; // never take over a user's listing
+  await db.from("profiles").upsert(
+    { telegram_id: ADMIN_OWNER_ID, first_name: "НомераПлюс" },
+    { onConflict: "telegram_id", ignoreDuplicates: true },
+  );
+  const { error } = await db.from("listings").upsert(
+    {
+      owner_telegram_id: ADMIN_OWNER_ID,
+      phone: parsed.phone,
+      contact_phone: parsed.phone,
+      title: parsed.title,
+      operator: parsed.operator,
+      price: parsed.price,
+      category: parsed.category,
+      status: "published",
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "phone" },
+  );
+  if (error) console.error("Channel listing publish failed", error);
 }

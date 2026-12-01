@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     listings: data.map(({ owner_telegram_id, ...listing }) => ({
       ...listing,
-      source: owner_telegram_id === "demo" ? "site" : "user",
+      source: owner_telegram_id === "demo" || owner_telegram_id === "admin" ? "site" : "user",
     })),
   });
 }
