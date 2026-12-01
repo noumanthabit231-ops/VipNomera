@@ -234,3 +234,8 @@ a.telegram-login-button { text-decoration: none; }
 .admin-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
 .admin-icon { border: 0; border-radius: 10px; padding: 9px; background: #f1edff; color: #5f4c9d; cursor: pointer; }
 .admin-search { margin-bottom: 12px; }
+.admin-tabs { margin-bottom: 12px; }
+.admin-edit { display: grid; gap: 10px; padding: 12px; border: 1px solid #d9cffc; border-radius: 12px; margin-bottom: 8px; background: #faf8ff; }
+.admin-edit .field-group input, .admin-edit .field-group select { width: 100%; }
+.admin-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.my-listing-save { border: 0; border-radius: 10px; padding: 8px 12px; font-size: 11px; font-weight: 800; color: white; background: #6c3cff; cursor: pointer; }

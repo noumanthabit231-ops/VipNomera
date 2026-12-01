@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Search, Trash2 } from "lucide-react";
+import { LogOut, Pencil, Search, Trash2 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type AdminListing = {
@@ -21,6 +21,60 @@ function formatPrice(price: number) {
   return `${new Intl.NumberFormat("ru-RU").format(price)} ₸`;
 }
 
+const OPERATORS = ["Beeline", "Tele2", "ALTEL", "activ", "Kcell"];
+const CATEGORIES = ["Обычные", "Красивые", "Бизнес"];
+
+function isAdminOwned(item: AdminListing) {
+  return item.owner_telegram_id === "admin" || item.owner_telegram_id === "demo";
+}
+
+function EditForm({ item, onSaved, onCancel }: { item: AdminListing; onSaved: (item: AdminListing) => void; onCancel: () => void }) {
+  const [phone, setPhone] = useState(item.phone.replace(/\D/g, "").slice(-10));
+  const [price, setPrice] = useState(String(item.price));
+  const [title, setTitle] = useState(item.title);
+  const [operator, setOperator] = useState(item.operator);
+  const [category, setCategory] = useState(item.category);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/listings?id=${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, price: Number(price), title, operator, category }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось сохранить");
+      onSaved(data.listing);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Не удалось сохранить");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="admin-edit" onSubmit={save}>
+      <label className="field-group"><span>Номер</span><div className="phone-input"><b>+7</b><input inputMode="numeric" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} required /></div></label>
+      <label className="field-group"><span>Цена, ₸</span><input inputMode="numeric" value={price ? new Intl.NumberFormat("ru-RU").format(Number(price)).replace(/\u00a0/g, " ") : ""} onChange={(e) => setPrice(e.target.value.replace(/\D/g, "").slice(0, 12))} required /></label>
+      <div className="admin-edit-row">
+        <label className="field-group"><span>Оператор</span><select value={operator} onChange={(e) => setOperator(e.target.value)}>{OPERATORS.map((op) => <option key={op}>{op}</option>)}</select></label>
+        <label className="field-group"><span>Категория</span><select value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+      </div>
+      <label className="field-group"><span>Описание</span><input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
+      {error && <div className="form-error">{error}</div>}
+      <div className="my-listing-actions">
+        <button type="button" className="my-listing-cancel" onClick={onCancel} disabled={busy}>Отмена</button>
+        <button type="submit" className="my-listing-save" disabled={busy}>{busy ? "Сохраняем…" : "Сохранить"}</button>
+      </div>
+    </form>
+  );
+}
+
 function ownerLabel(item: AdminListing) {
   if (item.owner_telegram_id === "admin") return "Канал / админ";
   if (item.owner_telegram_id === "demo") return "Сайт";
@@ -37,6 +91,8 @@ export function AdminPanel() {
   const [items, setItems] = useState<AdminListing[]>([]);
   const [query, setQuery] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"admin" | "users">("admin");
 
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/listings", { cache: "no-store" });
@@ -99,9 +155,11 @@ export function AdminPanel() {
 
   const visible = useMemo(() => {
     const q = query.replace(/\s/g, "").toLowerCase();
-    if (!q) return items;
-    return items.filter((item) => `${item.phone}${item.title}${ownerLabel(item)}`.replace(/\s/g, "").toLowerCase().includes(q));
-  }, [items, query]);
+    const inTab = items.filter((item) => (tab === "admin" ? isAdminOwned(item) : !isAdminOwned(item)));
+    if (!q) return inTab;
+    return inTab.filter((item) => `${item.phone}${item.title}${ownerLabel(item)}`.replace(/\s/g, "").toLowerCase().includes(q));
+  }, [items, query, tab]);
+  const adminCount = items.filter(isAdminOwned).length;
 
   if (state === "loading") return <main className="admin-shell"><div className="admin-card">Загрузка…</div></main>;
 
@@ -127,10 +185,16 @@ export function AdminPanel() {
           <div><div className="modal-kicker">Админка</div><h2>Объявления · {items.length}</h2></div>
           <button className="admin-icon" type="button" onClick={logout} aria-label="Выйти"><LogOut size={18} /></button>
         </div>
+        <div className="category-row admin-tabs">
+          <button type="button" className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>Админ / канал · {adminCount}</button>
+          <button type="button" className={tab === "users" ? "active" : ""} onClick={() => setTab("users")}>Пользователи · {items.length - adminCount}</button>
+        </div>
         <div className="search-box admin-search"><Search size={18} /><input placeholder="Поиск по номеру, описанию, продавцу" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         {error && <div className="form-error">{error}</div>}
         {visible.length === 0 && <div className="my-listings-empty">Ничего не найдено.</div>}
-        {visible.map((item) => (
+        {visible.map((item) => editId === item.id ? (
+          <EditForm key={item.id} item={item} onCancel={() => setEditId(null)} onSaved={(saved) => { setItems((current) => current.map((row) => (row.id === saved.id ? saved : row))); setEditId(null); }} />
+        ) : (
           <div className="my-listing" key={item.id}>
             <div className="my-listing-info">
               <b>{item.phone}</b>
@@ -143,7 +207,10 @@ export function AdminPanel() {
                 <button type="button" className="my-listing-delete confirm" onClick={() => remove(item.id)} disabled={busy}>Удалить</button>
               </div>
             ) : (
-              <button type="button" className="my-listing-delete" onClick={() => setConfirmId(item.id)} aria-label={`Удалить ${item.phone}`}><Trash2 size={17} /></button>
+              <div className="my-listing-actions">
+                <button type="button" className="my-listing-edit" onClick={() => { setEditId(item.id); setConfirmId(null); }} aria-label={`Изменить ${item.phone}`}><Pencil size={17} /></button>
+                <button type="button" className="my-listing-delete" onClick={() => setConfirmId(item.id)} aria-label={`Удалить ${item.phone}`}><Trash2 size={17} /></button>
+              </div>
             )}
           </div>
         ))}
