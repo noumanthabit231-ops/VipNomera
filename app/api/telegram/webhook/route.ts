@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { parseChannelPost } from "@/lib/channel-post";
+import { isRemovalPost, parseChannelPhone, parseChannelPost } from "@/lib/channel-post";
 
 type ChannelPost = { message_id: number; chat: { id: number; type: string; title?: string }; text?: string; caption?: string };
 
@@ -136,10 +136,20 @@ const ADMIN_OWNER_ID = "admin";
 async function publishFromChannel(post: ChannelPost) {
   const allowedChannel = process.env.TELEGRAM_CHANNEL_ID;
   if (allowedChannel && String(post.chat.id) !== allowedChannel) return;
-  const parsed = parseChannelPost(post.text ?? post.caption ?? "");
+  const text = post.text ?? post.caption ?? "";
+  const db = supabaseAdmin();
+
+  if (isRemovalPost(text)) {
+    const phone = parseChannelPhone(text);
+    if (!phone) return;
+    const { error } = await db.from("listings").delete().eq("phone", phone).eq("owner_telegram_id", ADMIN_OWNER_ID);
+    if (error) console.error("Channel listing removal failed", error);
+    return;
+  }
+
+  const parsed = parseChannelPost(text);
   if (!parsed) return;
 
-  const db = supabaseAdmin();
   const { data: existing } = await db.from("listings").select("owner_telegram_id").eq("phone", parsed.phone).maybeSingle();
   if (existing && existing.owner_telegram_id !== ADMIN_OWNER_ID) return; // never take over a user's listing
   await db.from("profiles").upsert(

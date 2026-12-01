@@ -65,3 +65,16 @@ export function parseChannelPost(text: string): ParsedChannelListing | null {
     title: description.length >= 2 ? description : "Номер от администратора",
   };
 }
+
+/** "#продано" / "#продан" / "#удалить" / "#удалено" anywhere in the post removes the number from the site. */
+export function isRemovalPost(text: string) {
+  return /#(продан|удал|снят)/i.test(text);
+}
+
+/** Finds just the phone in a post (no price needed), for removal posts. */
+export function parseChannelPhone(text: string): string | null {
+  const match = text.match(/(?:\+\s*7|(?<!\d)8|(?<!\d)7)[\s\-().]*((?:\d[\s\-().]*){10})/);
+  if (!match) return null;
+  const digits = match[1].replace(/\D/g, "").slice(0, 10);
+  return digits.length === 10 ? formatKzPhone(digits) : null;
+}
