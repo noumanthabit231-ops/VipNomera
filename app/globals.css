@@ -239,3 +239,4 @@ a.telegram-login-button { text-decoration: none; }
 .admin-edit .field-group input, .admin-edit .field-group select { width: 100%; }
 .admin-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .my-listing-save { border: 0; border-radius: 10px; padding: 8px 12px; font-size: 11px; font-weight: 800; color: white; background: #6c3cff; cursor: pointer; }
+.admin-add { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; }

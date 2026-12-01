@@ -32,6 +32,39 @@ export async function DELETE(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
+const SELECT = "id,phone,contact_phone,title,operator,price,category,status,owner_telegram_id,created_at,profiles(first_name,username)";
+
+function parseBody(body: Record<string, unknown>) {
+  const digits = String(body.phone ?? "").replace(/\D/g, "").replace(/^[78](?=\d{10}$)/, "");
+  const operator = String(body.operator ?? "") as Operator;
+  const price = Number(body.price);
+  const title = String(body.title ?? "").trim().slice(0, 80);
+  const category = String(body.category ?? "");
+  if (digits.length !== 10 || !operators.includes(operator) || !categories.includes(category) || !Number.isFinite(price) || price < 1000 || title.length < 2) return null;
+  const phone = `+7 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 8)} ${digits.slice(8)}`;
+  return { phone, operator, price: Math.round(price), title, category };
+}
+
+export async function POST(request: Request) {
+  if (!(await isAdminRequest())) return NextResponse.json({ error: "Нет доступа" }, { status: 401 });
+  const fields = parseBody((await request.json()) as Record<string, unknown>);
+  if (!fields) return NextResponse.json({ error: "Проверьте номер, цену, оператора и описание" }, { status: 400 });
+
+  const db = supabaseAdmin();
+  await db.from("profiles").upsert({ telegram_id: "admin", first_name: "НомераПлюс" }, { onConflict: "telegram_id", ignoreDuplicates: true });
+  const { data, error } = await db
+    .from("listings")
+    .insert({ ...fields, owner_telegram_id: "admin", contact_phone: fields.phone, status: "published" })
+    .select(SELECT)
+    .single();
+  if (error) {
+    console.error("Admin listing create failed", error);
+    const duplicate = error.code === "23505";
+    return NextResponse.json({ error: duplicate ? "Такой номер уже выставлен" : "Не удалось добавить" }, { status: duplicate ? 409 : 500 });
+  }
+  return NextResponse.json({ listing: data }, { status: 201 });
+}
+
 export async function PATCH(request: Request) {
   if (!(await isAdminRequest())) return NextResponse.json({ error: "Нет доступа" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
