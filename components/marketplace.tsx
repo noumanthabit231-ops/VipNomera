@@ -20,6 +20,9 @@ import {
   X,
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { informationLinks } from "@/lib/company";
+import { VIP_PRICE, listingFee, formatPrice } from "@/lib/pricing";
 import type { Listing, Operator, SessionUser } from "@/lib/types";
 
 const operators: Operator[] = ["Beeline", "Tele2", "ALTEL", "activ", "Kcell"];
@@ -32,17 +35,6 @@ const operatorClass: Record<Operator, string> = {
   activ: "activ",
   Kcell: "kcell",
 };
-
-const VIP_PRICE = 5000;
-const LISTING_FEE_RATE = 0.01;
-
-function listingFee(price: number) {
-  return Math.ceil(price * LISTING_FEE_RATE);
-}
-
-function formatPrice(price: number) {
-  return `${new Intl.NumberFormat("ru-RU").format(price)} ₸`;
-}
 
 function Modal({ children, onClose, className = "" }: { children: React.ReactNode; onClose: () => void; className?: string }) {
   useEffect(() => {
@@ -161,6 +153,7 @@ function TelegramLogin({ pending, onStarted, onReset, forListing = false }: {
         </>
       )}
       {error && <div className="form-error">{error}</div>}
+      <p className="legal-form-links">Как используются данные: <Link href="/privacy" target="_blank" rel="noopener noreferrer">политика конфиденциальности ↗</Link>. <Link href="/contacts" target="_blank" rel="noopener noreferrer">Связаться с поддержкой ↗</Link></p>
       <div className="trust-row"><BadgeCheck size={17} /> Мы не публикуем ваш Telegram и не отправляем спам.</div>
     </>
   );
@@ -261,6 +254,7 @@ function SubmitListing({ user, onCreated, onNeedAuth, onClose, initial }: {
         </div>
       )}
       {user && <div className="signed-in-as"><BadgeCheck size={18} /> Публикуете как {user.firstName}</div>}
+      <p className="legal-form-links">Условия размещения: <Link href="/offer" target="_blank" rel="noopener noreferrer">публичная оферта ↗</Link>. <Link href="/privacy" target="_blank" rel="noopener noreferrer">Обработка данных ↗</Link></p>
       {error && <div className="form-error">{error}</div>}
       <button className="primary-button full" type="submit" disabled={loading || !user}>
         {editing ? (loading ? "Сохраняем…" : extraFee > 0 ? `Сохранить и доплатить ${formatPrice(extraFee)}` : "Сохранить изменения") : loading ? "Публикуем…" : fee ? `Опубликовать за ${formatPrice(fee)}` : "Опубликовать"}
@@ -346,7 +340,7 @@ export function Marketplace() {
   const [sort, setSort] = useState("popular");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [modal, setModal] = useState<"auth" | "submit" | "edit" | "profile" | "filters" | "vip" | null>(null);
+  const [modal, setModal] = useState<"auth" | "submit" | "edit" | "profile" | "filters" | "vip" | "menu" | null>(null);
   const [toast, setToast] = useState("");
   const [returnToSubmit, setReturnToSubmit] = useState(false);
   const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
@@ -503,7 +497,7 @@ export function Marketplace() {
             <span className="brand-mark"><Phone size={23} fill="currentColor" /></span>
             <span><b>НомераПлюс</b><small>Красивые номера Казахстана</small></span>
           </button>
-          <button className="icon-button menu-button" type="button" aria-label="Открыть меню"><Menu /></button>
+          <button className="icon-button menu-button" type="button" onClick={() => setModal("menu")} aria-label="Открыть меню"><Menu /></button>
         </header>
 
         <section className="hero-card">
@@ -573,6 +567,8 @@ export function Marketplace() {
         </section>
       </div>
 
+      {modal === "menu" && <Modal onClose={() => setModal(null)}><div className="modal-kicker">НомераПлюс</div><h2>Информация и поддержка</h2><nav className="information-menu" aria-label="Меню сайта">{informationLinks.map((link) => <Link href={link.href} key={link.href}>{link.label}<span aria-hidden="true">→</span></Link>)}</nav><p className="legal-form-links">Язык сайта: русский. Все цены в тенге (KZT, ₸).</p></Modal>}
+
       <nav className="bottom-nav" aria-label="Основная навигация">
         <button className="active" type="button"><Home size={22} fill="currentColor" /><span>Главная</span></button>
         <button className="publish-nav" type="button" onClick={openSubmit}><span><Plus size={28} /></span><small>Подать</small></button>
@@ -594,6 +590,7 @@ export function Marketplace() {
           <li><BadgeCheck size={17} /> Значок VIP в профиле</li>
         </ul>
         <div className="fee-box vip"><span>Стоимость доступа</span><b>{formatPrice(VIP_PRICE)}</b></div>
+        <p className="legal-form-links">Перед заказом ознакомьтесь с <Link href="/offer" target="_blank" rel="noopener noreferrer">публичной офертой ↗</Link>. Вопросы об услуге и возврате: <Link href="/contacts" target="_blank" rel="noopener noreferrer">поддержка ↗</Link>.</p>
         <button className="primary-button full" type="button" onClick={() => { if (!user) { setModal("auth"); return; } setToast("Оплата скоро будет доступна"); }}>
           Купить VIP за {formatPrice(VIP_PRICE)}
         </button>
