@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { informationLinks } from "@/lib/company";
+import { informationLinks, legalPublication } from "@/lib/company";
 import { VIP_PRICE, listingFee, formatPrice } from "@/lib/pricing";
 import type { Listing, Operator, SessionUser } from "@/lib/types";
 
@@ -518,7 +518,7 @@ export function Marketplace() {
           </button>
           <button className="quick-action vip" type="button" onClick={() => setModal("vip")}>
             <span className="action-icon"><Crown size={21} /></span>
-            <span><b>Купить VIP</b><small>{formatPrice(VIP_PRICE)} · редкие номера</small></span>
+            <span><b>Купить VIP</b><small>{formatPrice(VIP_PRICE)} · {legalPublication.vipDuration}</small></span>
           </button>
         </section>
 
@@ -589,7 +589,7 @@ export function Marketplace() {
           <li><BadgeCheck size={17} /> Уведомления о свежих номерах в Telegram</li>
           <li><BadgeCheck size={17} /> Значок VIP в профиле</li>
         </ul>
-        <div className="fee-box vip"><span>Стоимость доступа</span><b>{formatPrice(VIP_PRICE)}</b></div>
+        <div className="fee-box vip"><span>Стоимость доступа · {legalPublication.vipDuration}</span><b>{formatPrice(VIP_PRICE)}</b></div>
         <p className="legal-form-links">Перед заказом ознакомьтесь с <Link href="/offer" target="_blank" rel="noopener noreferrer">публичной офертой ↗</Link>. Вопросы об услуге и возврате: <Link href="/contacts" target="_blank" rel="noopener noreferrer">поддержка ↗</Link>.</p>
         <button className="primary-button full" type="button" onClick={() => { if (!user) { setModal("auth"); return; } setToast("Оплата скоро будет доступна"); }}>
           Купить VIP за {formatPrice(VIP_PRICE)}
