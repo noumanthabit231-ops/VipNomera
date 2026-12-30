@@ -240,3 +240,67 @@ a.telegram-login-button { text-decoration: none; }
 .admin-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .my-listing-save { border: 0; border-radius: 10px; padding: 8px 12px; font-size: 11px; font-weight: 800; color: white; background: #6c3cff; cursor: pointer; }
 .admin-add { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; }
+
+/* Shared company information and legal pages. */
+.page-shell { padding-bottom: 0; }
+.footer-container { max-width: 980px; margin: 0 auto; padding: 0 24px calc(125px + env(safe-area-inset-bottom)); }
+.site-footer { padding: 28px 0; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.site-footer a { color: #514171; text-underline-offset: 4px; }
+.footer-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.footer-heading > a { color: var(--ink); font-weight: 800; font-size: 18px; text-decoration: none; }
+.footer-heading > span { font-size: 11px; white-space: nowrap; }
+.site-footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; margin: 18px 0; }
+.footer-email { display: block; }
+.legal-form-links { font-size: 11px; line-height: 1.8; color: #625d74; margin: 16px 0; }
+.legal-form-links a { color: #5b2cdb; text-underline-offset: 3px; }
+.information-menu { display: grid; margin-top: 20px; }
+.information-menu a { display: flex; gap: 16px; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; }
+.information-menu a span { color: var(--violet); }
+.information-shell { max-width: 980px; margin: auto; padding: 0 24px 48px; }
+.information-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 100px; }
+.information-header .brand { text-decoration: none; color: var(--ink); }
+.back-to-catalog { font-size: 12px; color: #5b2cdb; white-space: nowrap; text-decoration: none; }
+.information-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 0 22px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.information-nav a, .information-content a { color: #5b2cdb; text-underline-offset: 4px; }
+.information-content { max-width: 800px; padding-top: 32px; font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
+.information-kicker { color: #766693; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; }
+.information-content h1 { font-size: clamp(27px, 5.5vw, 40px); line-height: 1.2; letter-spacing: -1px; margin: 12px 0 18px; }
+.information-lead { color: #625d74; font-size: 16px; }
+.information-content section { margin-top: 32px; }
+.information-content h2 { font-size: 19px; line-height: 1.5; margin: 0 0 12px; }
+.draft-notice { background: #fff7df; border: 1px solid #ead592; border-radius: 16px; color: #705311; padding: 16px 20px; margin: 28px 0; font-size: 13px; }
+.draft-notice p { margin: 6px 0 0; }
+.contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.contact-grid .info-card { margin-top: 20px; padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: #fff; }
+.info-card > a { font-size: 16px; font-weight: 700; }
+.info-card > p { color: #625d74; font-size: 13px; }
+.info-card .contact-action { display: block; font-size: 13px; margin-top: 18px; }
+.requisites { margin: 0; padding: 8px 20px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+.requisites > div { display: grid; grid-template-columns: minmax(150px, 1fr) 2fr; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.requisites > div:last-child { border: 0; }
+.requisites dt { color: #625d74; font-size: 12px; }
+.requisites dd { margin: 0; font-size: 13px; }
+.table-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); background: #fff; }
+.tariff-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tariff-table caption { padding: 14px; text-align: left; font-weight: 700; color: #625d74; }
+.tariff-table th, .tariff-table td { text-align: left; padding: 14px; vertical-align: top; border-top: 1px solid var(--line); }
+.tariff-table thead th { color: #625d74; background: #f8f6ff; }
+.document-version { margin-top: 32px; font-size: 12px; color: #625d74; }
+.legal-sources { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; font-size: 12px; }
+.legal-sources a { display: block; margin: 10px 0; }
+a:focus-visible, button:focus-visible { outline: 3px solid #8b60f6; outline-offset: 4px; }
+@media (max-width: 600px) {
+  .footer-container, .information-shell { padding-left: 16px; padding-right: 16px; }
+  .information-header { min-height: 90px; }
+  .information-header .brand b { font-size: 17px; }
+  .information-header .brand small { font-size: 8px; }
+  .information-header .brand-mark { width: 34px; height: 34px; border-radius: 12px; }
+  .back-to-catalog { font-size: 11px; }
+  .information-nav { font-size: 11px; }
+  .information-content { padding-top: 20px; font-size: 13px; }
+  .information-lead { font-size: 14px; }
+  .contact-grid { grid-template-columns: 1fr; gap: 0; }
+  .requisites > div { grid-template-columns: 1fr; gap: 3px; }
+  .site-footer nav { grid-template-columns: 1fr; gap: 12px; }
+  .tariff-table th, .tariff-table td { padding: 10px; font-size: 11px; }
+}
