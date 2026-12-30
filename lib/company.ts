@@ -1,16 +1,17 @@
 // Fill with the owner's verified details before merging this draft into production.
 // Public information only: never put bank card numbers or credentials here.
 export const company = {
-  name: "",
-  taxId: "",
-  legalAddress: "",
+  name: "ИП VPN IBRAGIMOV",
+  taxId: "910915300916",
+  legalAddress: "Карасайский район, Каскелен, улица НҰРЛЫ, дом 18А",
   phone: "+7 707 797 77 67",
   email: "",
   whatsapp: "+7 707 797 77 67",
   workingHours: "",
-  bank: "",
-  iban: "",
-  bic: "",
+  bank: 'АО "Kaspi Bank"',
+  iban: "KZ68722S000046653193",
+  bic: "CASPKZKA",
+  kbe: "19",
 };
 
 export const legalPublication = {
